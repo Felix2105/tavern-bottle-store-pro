@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tavern &amp; Bottle Store Pro — POS &amp; Stock Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <i data-lucide="wine" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Tavern &amp; Bottle Store Pro</h1>
+          <p class="text-xs text-slate-400">On-Consumption Bar Tabs &amp; Off-Sales Retail POS</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="currencyToggle" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-400 transition">
+          Currency: R (ZAR)
+        </button>
+        <span id="shiftBadge" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Shift Open
+        </span>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto no-scrollbar border-t border-slate-800/70">
+      <button data-tab="pos" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-500 text-amber-400 whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="shopping-cart" class="w-4 h-4"></i> POS &amp; Bar Tabs
+      </button>
+      <button data-tab="inventory" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="boxes" class="w-4 h-4"></i> Inventory &amp; Crates
+      </button>
+      <button data-tab="suppliers" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="truck" class="w-4 h-4"></i> Supplier Orders
+      </button>
+      <button data-tab="cashup" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Cash-Up &amp; Reports
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4">
+
+    <!-- TAB 1: POS & BAR TABS -->
+    <section id="tab-pos" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left: Product Catalog -->
+      <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+        <!-- Mode & Search -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800">
+            <button id="modeBottleStore" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition">Bottle Store (Off-Sales)</button>
+            <button id="modeTavern" class="px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition">Tavern Bar (On-Site)</button>
+          </div>
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="posSearch" type="text" placeholder="Search beer, whisky, cider, case..." class="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="categoryPills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Product Grid -->
+        <div id="posProductGrid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Right: Active Cart / Bar Tab -->
+      <div class="lg:col-span-5 xl:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-fit lg:sticky lg:top-28">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="receipt" class="w-4 h-4 text-amber-400"></i>
+            Active Order / Tab
+          </h2>
+          <button id="newTabBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-400 border border-slate-700">
+            + New Tab
+          </button>
+        </div>
+
+        <!-- Tab Selector -->
+        <div class="py-2.5 border-b border-slate-800">
+          <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Select Counter or Open Tab</label>
+          <select id="activeTabSelect" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"></select>
+        </div>
+
+        <!-- Cart Items -->
+        <div id="cartItemsContainer" class="py-3 flex flex-col gap-2 max-h-72 overflow-y-auto divide-y divide-slate-800/60"></div>
+
+        <!-- Totals & Checkout -->
+        <div class="pt-3 border-t border-slate-800 flex flex-col gap-3">
+          <div class="flex justify-between text-xs text-slate-400">
+            <span>Subtotal</span>
+            <span id="cartSubtotal">R 0.00</span>
+          </div>
+          <div class="flex justify-between text-base font-extrabold text-white">
+            <span>Total Due</span>
+            <span id="cartTotal" class="text-amber-400">R 0.00</span>
+          </div>
+
+          <!-- Age 18+ Compliance -->
+          <label class="flex items-center gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer">
+            <input id="ageVerifiedCheck" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+            <span class="text-xs text-slate-300">Customer verified <strong>18+</strong> (Liquor Act compliance)</span>
+          </label>
+
+          <!-- Payment Method & Cash Tendered -->
+          <div class="grid grid-cols-3 gap-2">
+            <button data-pay="Cash" class="pay-method-btn px-2 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 border border-amber-500">Cash</button>
+            <button data-pay="Card" class="pay-method-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">Card / EFT</button>
+            <button data-pay="Tab" class="pay-method-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">Keep Tab</button>
+          </div>
+
+          <div id="cashTenderBox" class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+            <div class="flex-1">
+              <label class="block text-[11px] text-slate-400 mb-1">Cash Tendered</label>
+              <input id="cashTenderInput" type="number" min="0" step="1" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div class="text-right">
+              <span class="block text-[11px] text-slate-400">Change</span>
+              <span id="cashChangeOut" class="text-sm font-bold text-emerald-400">R 0.00</span>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="clearCartBtn" class="px-3 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">Clear</button>
+            <button id="completeSaleBtn" class="flex-1 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition flex items-center justify-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Complete Sale
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INVENTORY & CRATES -->
+    <section id="tab-inventory" class="tab-panel hidden flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Stock &amp; Crate Management</h2>
+          <p class="text-xs text-slate-400">Track singles and full cases. Use "Break Case" to move stock from Bottle Store cases into Tavern singles.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="filterLowStockBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-400">
+            Show Low Stock Only
+          </button>
+          <button id="openAddProductModalBtn" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i> Add Product
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-950/80 text-slate-400 text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">Item</th>
+              <th class="px-4 py-3">Category</th>
+              <th class="px-4 py-3">Single Price</th>
+              <th class="px-4 py-3">Case Price (Units)</th>
+              <th class="px-4 py-3">Singles</th>
+              <th class="px-4 py-3">Cases</th>
+              <th class="px-4 py-3">Margin</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: SUPPLIER ORDERS -->
+    <section id="tab-suppliers" class="tab-panel hidden flex flex-col gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+          <h2 class="text-base font-bold text-white">Create Supplier Restock Order</h2>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Supplier</label>
+            <select id="poSupplier" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white">
+              <option value="SAB / AB InBev Depot">SAB / AB InBev Depot</option>
+              <option value="Distell / Heineken Beverages">Distell / Heineken Beverages</option>
+              <option value="Local Cash &amp; Carry Wholesaler">Local Cash &amp; Carry Wholesaler</option>
+              <option value="Ice &amp; Braai Supplies">Ice &amp; Braai Supplies</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Product</label>
+            <select id="poProduct" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Cases to Order</label>
+            <input id="poCasesQty" type="number" min="1" value="5" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white" />
+          </div>
+          <button id="createPoBtn" class="mt-1 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
+            Create Purchase Order
+          </button>
+        </div>
+
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <h2 class="text-base font-bold text-white mb-3">Purchase Orders</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-950/80 text-slate-400 text-xs uppercase">
+                <tr>
+                  <th class="px-3 py-2.5">PO #</th>
+                  <th class="px-3 py-2.5">Supplier</th>
+                  <th class="px-3 py-2.5">Item</th>
+                  <th class="px-3 py-2.5">Cases</th>
+                  <th class="px-3 py-2.5">Est. Cost</th>
+                  <th class="px-3 py-2.5">Status</th>
+                  <th class="px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="poTableBody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CASH-UP & REPORTS -->
+    <section id="tab-cashup" class="tab-panel hidden flex flex-col gap-4">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <span class="text-xs text-slate-400">Today's Revenue</span>
+          <p id="kpiRevenue" class="text-xl font-extrabold text-white mt-1">R 0.00</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <span class="text-xs text-slate-400">Est. Gross Profit</span>
+          <p id="kpiProfit" class="text-xl font-extrabold text-emerald-400 mt-1">R 0.00</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <span class="text-xs text-slate-400">Open Bar Tabs</span>
+          <p id="kpiOpenTabs" class="text-xl font-extrabold text-amber-400 mt-1">R 0.00</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <span class="text-xs text-slate-400">Low Stock Alerts</span>
+          <p id="kpiLowStock" class="text-xl font-extrabold text-rose-400 mt-1">0 items</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Shift Cash-Up -->
+        <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+          <h2 class="text-base font-bold text-white">End-of-Shift Cash-Up</h2>
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Opening Float</label>
+              <input id="openingFloatInput" type="number" value="1500" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Cash Payouts (Ice/Tips)</label>
+              <input id="cashPayoutsInput" type="number" value="250" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+            </div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center text-sm">
+            <span class="text-slate-400">Expected Cash in Drawer:</span>
+            <span id="expectedDrawerCash" class="font-bold text-white">R 0.00</span>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Actual Counted Cash</label>
+            <input id="actualCashInput" type="number" value="0" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+          </div>
+          <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center text-sm">
+            <span class="text-slate-400">Variance (Over / Short):</span>
+            <span id="cashVarianceOut" class="font-bold text-amber-400">R 0.00</span>
+          </div>
+          <button id="closeShiftBtn" class="py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
+            Reconcile &amp; Record Shift
+          </button>
+        </div>
+
+        <!-- Revenue Chart -->
+        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <h2 class="text-base font-bold text-white mb-3">Sales by Category</h2>
+          <div class="relative h-72">
+            <canvas id="categorySalesChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-white">Recent Sales &amp; Tab Settlements</h2>
+          <button id="exportSalesCsvBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+            Export CSV
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-950/80 text-slate-400 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-2">Time</th>
+                <th class="px-3 py-2">Channel / Tab</th>
+                <th class="px-3 py-2">Items</th>
+                <th class="px-3 py-2">Method</th>
+                <th class="px-3 py-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="salesHistoryBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Add New Product -->
+  <div id="addProductModal" class="fixed inset-0 bg-black/70 z-40 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 flex flex-col gap-3">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Add Beverage / Item</h3>
+        <button id="closeAddProductModalBtn" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-1 gap-2.5 text-sm">
+        <input id="newProdName" type="text" placeholder="Item Name (e.g. Castle Lager 750ml)" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+        <select id="newProdCat" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white">
+          <option value="Beers & Ciders">Beers &amp; Ciders</option>
+          <option value="Spirits & Whisky">Spirits &amp; Whisky</option>
+          <option value="Wines">Wines</option>
+          <option value="Mixers & Soft Drinks">Mixers &amp; Soft Drinks</option>
+          <option value="Snacks & Braai">Snacks &amp; Braai</option>
+        </select>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="newProdSinglePrice" type="number" placeholder="Single Price" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+          <input id="newProdCasePrice" type="number" placeholder="Case Price" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="newProdCaseSize" type="number" placeholder="Units/Case" value="12" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+          <input id="newProdSingles" type="number" placeholder="Singles Stock" value="24" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+          <input id="newProdCases" type="number" placeholder="Cases Stock" value="5" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <input id="newProdCost" type="number" placeholder="Cost per Single" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white" />
+      </div>
+      <button id="saveNewProductBtn" class="mt-2 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Save Product</button>
+    </div>
+  </div>
+
+  <!-- Modal: New Bar Tab -->
+  <div id="newTabModal" class="fixed inset-0 bg-black/70 z-40 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 flex flex-col gap-3">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Open New Bar Tab</h3>
+        <button id="closeNewTabModalBtn" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <input id="newTabNameInput" type="text" placeholder="e.g. Table 4 - Sipho" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white" />
+      <button id="saveNewTabBtn" class="py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Open Tab</button>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      currency: 'R',
+      posMode: 'bottle',
+      selectedCategory: 'All',
+      searchQuery: '',
+      payMethod: 'Cash',
+      lowStockOnly: false,
+      activeTabId: 'counter',
+      products: [
+        { id: 'p1', name: 'Castle Lager 750ml', category: 'Beers & Ciders', singlePrice: 28, tavernPrice: 35, casePrice: 295, caseSize: 12, costSingle: 19, singles: 36, cases: 14 },
+        { id: 'p2', name: 'Black Label 750ml', category: 'Beers & Ciders', singlePrice: 30, tavernPrice: 38, casePrice: 310, caseSize: 12, costSingle: 20, singles: 42, cases: 18 },
+        { id: 'p3', name: 'Savanna Dry 330ml', category: 'Beers & Ciders', singlePrice: 26, tavernPrice: 34, casePrice: 540, caseSize: 24, costSingle: 17.5, singles: 48, cases: 9 },
+        { id: 'p4', name: 'Hunters Gold 330ml', category: 'Beers & Ciders', singlePrice: 25, tavernPrice: 32, casePrice: 520, caseSize: 24, costSingle: 17, singles: 10, cases: 6 },
+        { id: 'p5', name: 'Jameson Irish Whiskey 750ml', category: 'Spirits & Whisky', singlePrice: 399, tavernPrice: 520, casePrice: 2280, caseSize: 6, costSingle: 295, singles: 8, cases: 3 },
+        { id: 'p6', name: "Gordon's Gin 750ml", category: 'Spirits & Whisky', singlePrice: 185, tavernPrice: 250, casePrice: 1050, caseSize: 6, costSingle: 135, singles: 11, cases: 4 },
+        { id: 'p7', name: 'Four Cousins Sweet Red 750ml', category: 'Wines', singlePrice: 85, tavernPrice: 120, casePrice: 480, caseSize: 6, costSingle: 58, singles: 15, cases: 5 },
+        { id: 'p8', name: 'Coca-Cola 2L', category: 'Mixers & Soft Drinks', singlePrice: 28, tavernPrice: 35, casePrice: 156, caseSize: 6, costSingle: 19, singles: 18, cases: 10 },
+        { id: 'p9', name: 'Ice Bag (3kg)', category: 'Snacks & Braai', singlePrice: 20, tavernPrice: 20, casePrice: 180, caseSize: 10, costSingle: 9, singles: 22, cases: 2 },
+        { id: 'p10', name: 'Biltong & Peanuts Pack', category: 'Snacks & Braai', singlePrice: 35, tavernPrice: 40, casePrice: 360, caseSize: 12, costSingle: 21, singles: 9, cases: 2 }
+      ],
+      tabs: [
+        { id: 'counter', name: 'Walk-in Counter Sale', items: [] },
+        { id: 'tab-1', name: 'Table 1 - Thabo', items: [{ productId: 'p2', sellAs: 'single', qty: 4 }, { productId: 'p10', sellAs: 'single', qty: 1 }] },
+        { id: 'tab-2', name: 'VIP Booth - Nomsa', items: [{ productId: 'p5', sellAs: 'single', qty: 1 }, { productId: 'p8', sellAs: 'single', qty: 2 }] }
+      ],
+      purchaseOrders: [
+        { id: 'PO-1041', supplier: 'SAB / AB InBev Depot', productId: 'p2', productName: 'Black Label 750ml', cases: 10, estCost: 2400, status: 'Pending' },
+        { id: 'PO-1040', supplier: 'Distell / Heineken Beverages', productId: 'p3', productName: 'Savanna Dry 330ml', cases: 8, estCost: 3360, status: 'Received' }
+      ],
+      sales: [
+        { time: '14:15', channel: 'Bottle Store (Counter)', itemsSummary: '2x Black Label Case', method: 'Card', total: 620, profit: 140, category: 'Beers & Ciders' },
+        { time: '15:40', channel: 'Tavern (Table 3)', itemsSummary: '6x Castle Lager 750ml', method: 'Cash', total: 210, profit: 96, category: 'Beers & Ciders' },
+        { time: '16:25', channel: 'Bottle Store (Counter)', itemsSummary: '1x Jameson 750ml', method: 'Cash', total: 399, profit: 104, category: 'Spirits & Whisky' },
+        { time: '17:05', channel: 'Bottle Store (Counter)', itemsSummary: '2x Four Cousins 750ml', method: 'Card', total: 170, profit: 54, category: 'Wines' }
+      ]
+    };
+
+    let categoryChart = null;
+
+    function fmt(num) {
+      return state.currency + ' ' + Number(num || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error' ? 'bg-rose-600 border-rose-400' : 'bg-emerald-600 border-emerald-400';
+      el.className = `${colors} border text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg transition-opacity`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2600);
+    }
+
+    function getUnitPrice(prod, sellAs) {
+      if (sellAs === 'case') return prod.casePrice;
+      return state.posMode === 'tavern' ? prod.tavernPrice : prod.singlePrice;
+    }
+
+    function renderCategoryPills() {
+      const cats = ['All', 'Beers & Ciders', 'Spirits & Whisky', 'Wines', 'Mixers & Soft Drinks', 'Snacks & Braai'];
+      const container = document.getElementById('categoryPills');
+      container.innerHTML = cats.map(c => {
+        const active = c === state.selectedCategory;
+        return `<button data-cat="${c}" class="cat-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'}">${c}</button>`;
+      }).join('');
+      container.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.cat;
+          renderCategoryPills();
+          renderPosProducts();
+        });
+      });
+    }
+
+    function renderPosProducts() {
+      const grid = document.getElementById('posProductGrid');
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.products.filter(p => {
+        const matchCat = state.selectedCategory === 'All' || p.category === state.selectedCategory;
+        const matchQ = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-500 text-sm">No products match "${state.searchQuery}".</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const singleP = state.posMode === 'tavern' ? p.tavernPrice : p.singlePrice;
+        const low = p.singles < 12;
+        return `
+          <div class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3 flex flex-col justify-between gap-2 transition">
+            <div>
+              <div class="flex items-start justify-between gap-1">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${p.category}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold ${low ? 'bg-rose-500/20 text-rose-400' : 'bg-slate-800 text-slate-300'}">${p.singles} sgl · ${p.cases} cs</span>
+              </div>
+              <h3 class="text-sm font-bold text-white mt-1 leading-snug">${p.name}</h3>
+            </div>
+            <div class="flex flex-col gap-1.5 pt-1">
+              <button data-add-single="${p.id}" class="w-full py-1.5 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-amber-500/30 text-xs font-bold flex justify-between items-center transition">
+                <span>+ Single</span>
+                <span>${fmt(singleP)}</span>
+              </button>
+              ${state.posMode === 'bottle' ? `
+              <button data-add-case="${p.id}" class="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex justify-between items-center transition">
+                <span>+ Case (${p.caseSize})</span>
+                <span>${fmt(p.casePrice)}</span>
+              </button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-add-single]').forEach(btn => {
+        btn.addEventListener('click', () => addToActiveTab(btn.dataset.addSingle, 'single'));
+      });
+      grid.querySelectorAll('[data-add-case]').forEach(btn => {
+        btn.addEventListener('click', () => addToActiveTab(btn.dataset.addCase, 'case'));
+      });
+    }
+
+    function getActiveTab() {
+      return state.tabs.find(t => t.id === state.activeTabId) || state.tabs[0];
+    }
+
+    function addToActiveTab(productId, sellAs) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      if (sellAs === 'single' && prod.singles <= 0) {
+        showToast(`Out of singles for ${prod.name}. Break a case in Inventory!`, 'error');
+        return;
+      }
+      if (sellAs === 'case' && prod.cases <= 0) {
+        showToast(`Out of cases for ${prod.name}.`, 'error');
+        return;
+      }
+      const tab = getActiveTab();
+      const existing = tab.items.find(i => i.productId === productId && i.sellAs === sellAs);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        tab.items.push({ productId, sellAs, qty: 1 });
+      }
+      renderCart();
+    }
+
+    function renderTabSelector() {
+      const sel = document.getElementById('activeTabSelect');
+      sel.innerHTML = state.tabs.map(t => {
+        const total = t.items.reduce((sum, i) => {
+          const p = state.products.find(pr => pr.id === i.productId);
+          return sum + (p ? getUnitPrice(p, i.sellAs) * i.qty : 0);
+        }, 0);
+        return `<option value="${t.id}" ${t.id === state.activeTabId ? 'selected' : ''}>${t.name} (${fmt(total)})</option>`;
+      }).join('');
+    }
+
+    function renderCart() {
+      renderTabSelector();
+      const tab = getActiveTab();
+      const container = document.getElementById('cartItemsContainer');
+      if (!tab.items.length) {
+        container.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Tap products on the left to add to ${tab.name}.</div>`;
+      } else {
+        container.innerHTML = tab.items.map((item, idx) => {
+          const p = state.products.find(pr => pr.id === item.productId);
+          if (!p) return '';
+          const price = getUnitPrice(p, item.sellAs);
+          return `
+            <div class="py-2 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-semibold text-white truncate">${p.name}</p>
+                <p class="text-[11px] text-slate-400">${item.sellAs === 'case' ? `Case (${p.caseSize})` : 'Single'} · ${fmt(price)} each</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button data-dec="${idx}" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">-</button>
+                <span class="text-xs font-bold w-5 text-center">${item.qty}</span>
+                <button data-inc="${idx}" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">+</button>
+                <span class="text-xs font-bold text-amber-400 w-16 text-right">${fmt(price * item.qty)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-dec]').forEach(b => b.addEventListener('click', () => {
+          const idx = Number(b.dataset.dec);
+          tab.items[idx].qty -= 1;
+          if (tab.items[idx].qty <= 0) tab.items.splice(idx, 1);
+          renderCart();
+        }));
+        container.querySelectorAll('[data-inc]').forEach(b => b.addEventListener('click', () => {
+          const idx = Number(b.dataset.inc);
+          tab.items[idx].qty += 1;
+          renderCart();
+        }));
+      }
+
+      const subtotal = tab.items.reduce((s, i) => {
+        const p = state.products.find(pr => pr.id === i.productId);
+        return s + (p ? getUnitPrice(p, i.sellAs) * i.qty : 0);
+      }, 0);
+      document.getElementById('cartSubtotal').textContent = fmt(subtotal);
+      document.getElementById('cartTotal').textContent = fmt(subtotal);
+      updateChange();
+    }
+
+    function updateChange() {
+      const tab = getActiveTab();
+      const total = tab.items.reduce((s, i) => {
+        const p = state.products.find(pr => pr.id === i.productId);
+        return s + (p ? getUnitPrice(p, i.sellAs) * i.qty : 0);
+      }, 0);
+      const tendered = Number(document.getElementById('cashTenderInput').value || 0);
+      const change = Math.max(0, tendered - total);
+      document.getElementById('cashChangeOut').textContent = fmt(change);
+    }
+
+    function completeSale() {
+      const tab = getActiveTab();
+      if (!tab.items.length) {
+        showToast('Add at least one item before completing sale.', 'error');
+        return;
+      }
+      if (!document.getElementById('ageVerifiedCheck').checked) {
+        showToast('Please confirm customer is 18+ for alcohol compliance.', 'error');
+        return;
+      }
+      if (state.payMethod === 'Tab') {
+        showToast(`Saved items to ${tab.name}.`, 'success');
+        return;
+      }
+
+      let total = 0;
+      let profit = 0;
+      let mainCat = 'Beers & Ciders';
+      const summaryParts = [];
+
+      tab.items.forEach(item => {
+        const p = state.products.find(pr => pr.id === item.productId);
+        if (!p) return;
+        mainCat = p.category;
+        const unitPrice = getUnitPrice(p, item.sellAs);
+        total += unitPrice * item.qty;
+        if (item.sellAs === 'case') {
+          p.cases = Math.max(0, p.cases - item.qty);
+          profit += (unitPrice - p.costSingle * p.caseSize) * item.qty;
+          summaryParts.push(`${item.qty}x ${p.name} Case`);
+        } else {
+          p.singles = Math.max(0, p.singles - item.qty);
+          profit += (unitPrice - p.costSingle) * item.qty;
+          summaryParts.push(`${item.qty}x ${p.name}`);
+        }
+      });
+
+      const now = new Date();
+      const timeStr = now.toTimeString().slice(0, 5);
+      state.sales.unshift({
+        time: timeStr,
+        channel: `${state.posMode === 'tavern' ? 'Tavern' : 'Bottle Store'} (${tab.name})`,
+        itemsSummary: summaryParts.join(', '),
+        method: state.payMethod,
+        total,
+        profit,
+        category: mainCat
+      });
+
+      tab.items = [];
+      document.getElementById('cashTenderInput').value = '';
+      showToast(`Sale completed: ${fmt(total)} via ${state.payMethod}`);
+      renderAll();
+    }
+
+    function renderInventory() {
+      const tbody = document.getElementById('inventoryTableBody');
+      const list = state.lowStockOnly ? state.products.filter(p => p.singles < 12 || p.cases < 3) : state.products;
+      tbody.innerHTML = list.map(p => {
+        const margin = p.singlePrice > 0 ? Math.round(((p.singlePrice - p.costSingle) / p.singlePrice) * 100) : 0;
+        return `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-4 py-3 font-semibold text-white">${p.name}</td>
+            <td class="px-4 py-3 text-xs text-slate-400">${p.category}</td>
+            <td class="px-4 py-3 text-slate-200">${fmt(p.singlePrice)} <span class="text-[11px] text-slate-500">(${fmt(p.tavernPrice)} bar)</span></td>
+            <td class="px-4 py-3 text-slate-200">${fmt(p.casePrice)} <span class="text-[11px] text-slate-500">(${p.caseSize})</span></td>
+            <td class="px-4 py-3 font-bold ${p.singles < 12 ? 'text-rose-400' : 'text-emerald-400'}">${p.singles}</td>
+            <td class="px-4 py-3 font-bold ${p.cases < 3 ? 'text-amber-400' : 'text-slate-200'}">${p.cases}</td>
+            <td class="px-4 py-3 text-xs text-emerald-400 font-semibold">${margin}%</td>
+            <td class="px-4 py-3 text-right">
+              <button data-break-case="${p.id}" class="px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-400 text-xs font-semibold border border-amber-500/30 transition">
+                Break 1 Case
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('[data-break-case]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = state.products.find(pr => pr.id === btn.dataset.breakCase);
+          if (!p || p.cases <= 0) {
+            showToast('No full cases available to break.', 'error');
+            return;
+          }
+          p.cases -= 1;
+          p.singles += p.caseSize;
+          showToast(`Broke 1 case of ${p.name} (+${p.caseSize} singles).`);
+          renderAll();
+        });
+      });
+    }
+
+    function renderSuppliers() {
+      const sel = document.getElementById('poProduct');
+      sel.innerHTML = state.products.map(p => `<option value="${p.id}">${p.name} (${p.cases} cs in stock)</option>`).join('');
+
+      const tbody = document.getElementById('poTableBody');
+      tbody.innerHTML = state.purchaseOrders.map(po => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="px-3 py-2.5 font-mono text-xs text-amber-400">${po.id}</td>
+          <td class="px-3 py-2.5 text-xs text-slate-300">${po.supplier}</td>
+          <td class="px-3 py-2.5 font-semibold text-white">${po.productName}</td>
+          <td class="px-3 py-2.5">${po.cases}</td>
+          <td class="px-3 py-2.5">${fmt(po.estCost)}</td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${po.status === 'Received' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${po.status}</span>
+          </td>
+          <td class="px-3 py-2.5 text-right">
+            ${po.status === 'Pending' ? `<button data-receive-po="${po.id}" class="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">Mark Received</button>` : '<span class="text-xs text-slate-500">Stocked</span>'}
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-receive-po]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const po = state.purchaseOrders.find(x => x.id === btn.dataset.receivePo);
+          if (!po || po.status === 'Received') return;
+          po.status = 'Received';
+          const prod = state.products.find(p => p.id === po.productId);
+          if (prod) prod.cases += po.cases;
+          showToast(`${po.id} received! Added ${po.cases} cases to inventory.`);
+          renderAll();
+        });
+      });
+    }
+
+    function renderCashupAndReports() {
+      const totalRev = state.sales.reduce((s, x) => s + x.total, 0);
+      const totalProfit = state.sales.reduce((s, x) => s + x.profit, 0);
+      const openTabsVal = state.tabs.filter(t => t.id !== 'counter').reduce((sum, t) => {
+        return sum + t.items.reduce((s, i) => {
+          const p = state.products.find(pr => pr.id === i.productId);
+          return s + (p ? getUnitPrice(p, i.sellAs) * i.qty : 0);
+        }, 0);
+      }, 0);
+      const lowCount = state.products.filter(p => p.singles < 12 || p.cases < 3).length;
+
+      document.getElementById('kpiRevenue').textContent = fmt(totalRev);
+      document.getElementById('kpiProfit').textContent = fmt(totalProfit);
+      document.getElementById('kpiOpenTabs').textContent = fmt(openTabsVal);
+      document.getElementById('kpiLowStock').textContent = `${lowCount} items`;
+
+      const cashSales = state.sales.filter(s => s.method === 'Cash').reduce((sum, s) => sum + s.total, 0);
+      const opening = Number(document.getElementById('openingFloatInput').value || 0);
+      const payouts = Number(document.getElementById('cashPayoutsInput').value || 0);
+      const expected = opening + cashSales - payouts;
+      document.getElementById('expectedDrawerCash').textContent = fmt(expected);
+      const actual = Number(document.getElementById('actualCashInput').value || 0);
+      const variance = actual - expected;
+      const varEl = document.getElementById('cashVarianceOut');
+      varEl.textContent = fmt(variance);
+      varEl.className = `font-bold ${variance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('salesHistoryBody').innerHTML = state.sales.map(s => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="px-3 py-2 text-xs text-slate-400">${s.time}</td>
+          <td class="px-3 py-2 text-xs font-semibold text-white">${s.channel}</td>
+          <td class="px-3 py-2 text-xs text-slate-300">${s.itemsSummary}</td>
+          <td class="px-3 py-2 text-xs text-slate-400">${s.method}</td>
+          <td class="px-3 py-2 text-xs font-bold text-amber-400 text-right">${fmt(s.total)}</td>
+        </tr>
+      `).join('');
+
+      const catMap = {};
+      state.sales.forEach(s => { catMap[s.category] = (catMap[s.category] || 0) + s.total; });
+      const ctx = document.getElementById('categorySalesChart').getContext('2d');
+      if (categoryChart) categoryChart.destroy();
+      categoryChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(catMap),
+          datasets: [{
+            label: `Sales (${state.currency})`,
+            data: Object.values(catMap),
+            backgroundColor: ['#f59e0b', '#10b981', '#38bdf8', '#a855f7', '#fb7185'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      renderCategoryPills();
+      renderPosProducts();
+      renderCart();
+      renderInventory();
+      renderSuppliers();
+      renderCashupAndReports();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('border-amber-500', 'text-amber-400', 'font-semibold');
+          b.classList.add('border-transparent', 'text-slate-400', 'font-medium');
+        });
+        btn.classList.add('border-amber-500', 'text-amber-400', 'font-semibold');
+        btn.classList.remove('border-transparent', 'text-slate-400', 'font-medium');
+
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+        if (btn.dataset.tab === 'cashup') renderCashupAndReports();
+      });
+    });
+
+    document.getElementById('currencyToggle').addEventListener('click', (e) => {
+      state.currency = state.currency === 'R' ? 'E' : 'R';
+      e.target.textContent = state.currency === 'R' ? 'Currency: R (ZAR)' : 'Currency: E (SZL)';
+      renderAll();
+    });
+
+    document.getElementById('modeBottleStore').addEventListener('click', () => {
+      state.posMode = 'bottle';
+      document.getElementById('modeBottleStore').className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition';
+      document.getElementById('modeTavern').className = 'px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition';
+      renderAll();
+    });
+
+    document.getElementById('modeTavern').addEventListener('click', () => {
+      state.posMode = 'tavern';
+      document.getElementById('modeTavern').className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition';
+      document.getElementById('modeBottleStore').className = 'px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition';
+      renderAll();
+    });
+
+    document.getElementById('posSearch').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderPosProducts();
+    });
+
+    document.getElementById('activeTabSelect').addEventListener('change', (e) => {
+      state.activeTabId = e.target.value;
+      renderCart();
+    });
+
+    document.querySelectorAll('.pay-method-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.payMethod = btn.dataset.pay;
+        document.querySelectorAll('.pay-method-btn').forEach(b => {
+          b.className = 'pay-method-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700';
+        });
+        btn.className = 'pay-method-btn px-2 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 border border-amber-500';
+        document.getElementById('cashTenderBox').classList.toggle('hidden', state.payMethod !== 'Cash');
+      });
+    });
+
+    document.getElementById('cashTenderInput').addEventListener('input', updateChange);
+    document.getElementById('clearCartBtn').addEventListener('click', () => {
+      getActiveTab().items = [];
+      renderCart();
+    });
+    document.getElementById('completeSaleBtn').addEventListener('click', completeSale);
+
+    document.getElementById('newTabBtn').addEventListener('click', () => {
+      document.getElementById('newTabModal').classList.remove('hidden');
+      document.getElementById('newTabModal').classList.add('flex');
+    });
+    document.getElementById('closeNewTabModalBtn').addEventListener('click', () => {
+      document.getElementById('newTabModal').classList.add('hidden');
+      document.getElementById('newTabModal').classList.remove('flex');
+    });
+    document.getElementById('saveNewTabBtn').addEventListener('click', () => {
+      const name = document.getElementById('newTabNameInput').value.trim();
+      if (!name) return;
+      const id = 'tab-' + Date.now();
+      state.tabs.push({ id, name, items: [] });
+      state.activeTabId = id;
+      document.getElementById('newTabNameInput').value = '';
+      document.getElementById('newTabModal').classList.add('hidden');
+      document.getElementById('newTabModal').classList.remove('flex');
+      renderCart();
+      showToast(`Opened tab: ${name}`);
+    });
+
+    document.getElementById('filterLowStockBtn').addEventListener('click', (e) => {
+      state.lowStockOnly = !state.lowStockOnly;
+      e.target.textContent = state.lowStockOnly ? 'Show All Stock' : 'Show Low Stock Only';
+      renderInventory();
+    });
+
+    document.getElementById('openAddProductModalBtn').addEventListener('click', () => {
+      document.getElementById('addProductModal').classList.remove('hidden');
+      document.getElementById('addProductModal').classList.add('flex');
+    });
+    document.getElementById('closeAddProductModalBtn').addEventListener('click', () => {
+      document.getElementById('addProductModal').classList.add('hidden');
+      document.getElementById('addProductModal').classList.remove('flex');
+    });
+    document.getElementById('saveNewProductBtn').addEventListener('click', () => {
+      const name = document.getElementById('newProdName').value.trim();
+      const singlePrice = Number(document.getElementById('newProdSinglePrice').value || 0);
+      const casePrice = Number(document.getElementById('newProdCasePrice').value || 0);
+      if (!name || singlePrice <= 0) {
+        showToast('Enter product name and valid single price.', 'error');
+        return;
+      }
+      state.products.unshift({
+        id: 'p-' + Date.now(),
+        name,
+        category: document.getElementById('newProdCat').value,
+        singlePrice,
+        tavernPrice: Math.round(singlePrice * 1.25),
+        casePrice: casePrice || singlePrice * 10,
+        caseSize: Number(document.getElementById('newProdCaseSize').value || 12),
+        costSingle: Number(document.getElementById('newProdCost').value || Math.round(singlePrice * 0.7)),
+        singles: Number(document.getElementById('newProdSingles').value || 0),
+        cases: Number(document.getElementById('newProdCases').value || 0)
+      });
+      document.getElementById('addProductModal').classList.add('hidden');
+      document.getElementById('addProductModal').classList.remove('flex');
+      document.getElementById('newProdName').value = '';
+      showToast(`Added ${name} to inventory.`);
+      renderAll();
+    });
+
+    document.getElementById('createPoBtn').addEventListener('click', () => {
+      const prodId = document.getElementById('poProduct').value;
+      const cases = Number(document.getElementById('poCasesQty').value || 1);
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod || cases <= 0) return;
+      state.purchaseOrders.unshift({
+        id: 'PO-' + Math.floor(1042 + Math.random() * 900),
+        supplier: document.getElementById('poSupplier').value,
+        productId: prod.id,
+        productName: prod.name,
+        cases,
+        estCost: cases * prod.costSingle * prod.caseSize,
+        status: 'Pending'
+      });
+      showToast(`Purchase order created for ${cases} cases of ${prod.name}.`);
+      renderSuppliers();
+    });
+
+    ['openingFloatInput', 'cashPayoutsInput', 'actualCashInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderCashupAndReports);
+    });
+
+    document.getElementById('closeShiftBtn').addEventListener('click', () => {
+      const varianceText = document.getElementById('cashVarianceOut').textContent;
+      showToast(`Shift reconciled! Variance recorded: ${varianceText}`);
+    });
+
+    document.getElementById('exportSalesCsvBtn').addEventListener('click', () => {
+      const rows = [['Time', 'Channel', 'Items', 'Method', 'Total']].concat(
+        state.sales.map(s => [s.time, `"${s.channel}"`, `"${s.itemsSummary}"`, s.method, s.total])
+      );
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tavern_sales_report.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV sales report.');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

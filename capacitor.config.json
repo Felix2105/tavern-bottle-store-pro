@@ -1,0 +1,8 @@
+{
+  "appId": "com.psg.tavernbottlestore",
+  "appName": "Tavern & Bottle Store Pro",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
